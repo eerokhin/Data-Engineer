@@ -368,13 +368,249 @@ PostgreSQL считает hash: `hash('Alice')`.
 
 Хэш-индексы обеспечивают очень быстрые поисковые операции, поскольку они используют хэш-функции, которые представляют значение как числовой хэш.
 
-## Другие виды индексов
+# Другие типы индексов
 
-**Bitmap Index** - Используется для колонок с маленьким количеством значений. Плохо работает если колонка имеет миллионы уникальных значений.
+Помимо B-Tree и Hash, PostgreSQL поддерживает несколько других типов индексов.
 
-**Full Text Index** - Используется для поиска текста.
+## GIN (Generalized Inverted Index)
 
-**Composite Index (составной)** - Индекс на несколько колонок.
+Используется, когда в одном поле хранится несколько значений или сложная структура данных. Например, массивы, JSONB и полнотекстовые документы.
+
+**Пример:** есть таблица товаров, в которой у каждого товара хранится массив тегов.
+
+```sql
+CREATE TABLE products (
+    id SERIAL PRIMARY KEY,
+    name TEXT,
+    tags TEXT[]
+);
+
+INSERT INTO products (name, tags)
+VALUES
+    ('Laptop', ARRAY['electronics', 'computer']),
+    ('Phone', ARRAY['electronics', 'mobile']),
+    ('Table', ARRAY['furniture', 'home']);
+```
+
+Создадим GIN-индекс:
+
+```sql
+CREATE INDEX idx_products_tags
+ON products USING GIN (tags);
+```
+
+Теперь можно эффективно искать товары, содержащие определённый тег:
+
+```sql
+SELECT *
+FROM products
+WHERE tags @> ARRAY['electronics'];
+```
+
+GIN позволяет искать отдельные элементы внутри массива, не перебирая все строки таблицы.
+
+## GiST (Generalized Search Tree)
+
+Используется для специализированных типов данных и операций, например геометрических объектов и диапазонов.
+
+**Пример:** есть таблица с геометрическими объектами.
+
+```sql
+CREATE TABLE places (
+    id SERIAL PRIMARY KEY,
+    name TEXT,
+    location POINT
+);
+```
+
+Создадим GiST-индекс:
+
+```sql
+CREATE INDEX idx_places_location
+ON places USING GIST (location);
+```
+
+Теперь можно искать объекты, расположенные рядом с определённой точкой:
+
+```sql
+SELECT *
+FROM places
+ORDER BY location <-> POINT(10, 20)
+LIMIT 5;
+```
+
+Оператор `<->` позволяет сортировать точки по расстоянию. GiST может ускорить такой поиск.
+
+## BRIN (Block Range Index)
+
+Используется для очень больших таблиц, в которых значения столбца связаны с физическим порядком хранения строк.
+
+**Пример:** есть таблица событий, куда данные постоянно добавляются с текущей датой.
+
+```sql
+CREATE TABLE events (
+    id BIGSERIAL,
+    event_date TIMESTAMP,
+    event_name TEXT
+);
+```
+
+Создадим BRIN-индекс:
+
+```sql
+CREATE INDEX idx_events_date
+ON events USING BRIN (event_date);
+```
+
+Запрос:
+
+```sql
+SELECT *
+FROM events
+WHERE event_date BETWEEN
+    '2026-01-01' AND '2026-01-31';
+```
+
+BRIN хранит не каждое значение отдельно, а краткую информацию о диапазонах физических блоков таблицы, например минимальную и максимальную дату в каждом диапазоне.
+
+По этой информации PostgreSQL может пропустить блоки, которые точно не содержат нужных записей.
+
+BRIN особенно полезен для больших таблиц с историческими данными, логами и событиями, если они физически упорядочены по дате.
+
+# Другие характеристики индексов
+
+Это не отдельные типы индексов PostgreSQL, а способы их организации или использования.
+
+## Composite Index (составной индекс)
+
+Это индекс, созданный сразу по нескольким столбцам таблицы.
+
+**Пример:** есть таблица сотрудников:
+
+```sql
+CREATE TABLE employees (
+    id SERIAL PRIMARY KEY,
+    department_id INT,
+    salary INT,
+    name TEXT
+);
+```
+
+Создадим составной индекс по `department_id` и `salary`:
+
+```sql
+CREATE INDEX idx_employees_department_salary
+ON employees (department_id, salary);
+```
+
+Теперь такой запрос может использовать составной индекс:
+
+```sql
+SELECT *
+FROM employees
+WHERE department_id = 10
+  AND salary > 100000;
+```
+
+Важно: порядок столбцов имеет значение. Индекс `(department_id, salary)` наиболее эффективно подходит для поиска по `department_id` или по `department_id` вместе с `salary`. Для поиска только по `salary` такой индекс обычно не подходит.
+
+## Unique Index (уникальный индекс)
+
+Обеспечивает уникальность значений индексируемого столбца или комбинации столбцов.
+
+**Пример:** у пользователей должен быть уникальный email.
+
+```sql
+CREATE UNIQUE INDEX idx_users_email
+ON users (email);
+```
+
+Теперь PostgreSQL не позволит добавить двух пользователей с одинаковым `email`.
+
+```sql
+INSERT INTO users (email)
+VALUES ('user@example.com');
+```
+
+Повторная вставка такого же email вызовет ошибку нарушения уникальности.
+
+## Full-Text Search (полнотекстовый поиск)
+
+Это механизм поиска по тексту, а не отдельный тип индекса PostgreSQL.
+
+Для ускорения полнотекстового поиска обычно используют GIN.
+
+**Пример:** есть таблица статей:
+
+```sql
+CREATE TABLE articles (
+    id SERIAL PRIMARY KEY,
+    title TEXT,
+    content TEXT
+);
+```
+
+Создадим GIN-индекс:
+
+```sql
+CREATE INDEX idx_articles_content
+ON articles USING GIN (to_tsvector('english', content));
+```
+
+Теперь можно искать статьи по словам:
+
+```sql
+SELECT *
+FROM articles
+WHERE to_tsvector('english', content)
+      @@ to_tsquery('english', 'database & index');
+```
+
+Запрос найдёт статьи, в тексте которых встречаются оба слова: `database` и `index`.
+
+## Bitmap Scan (битовое сканирование)
+
+Это не тип индекса, а способ выполнения запроса в PostgreSQL.
+
+PostgreSQL может использовать несколько индексов, объединить найденные строки в битовую карту (Bitmap), а затем прочитать соответствующие блоки таблицы.
+
+**Пример:** есть таблица пользователей с отдельными индексами:
+
+```sql
+CREATE INDEX idx_users_city
+ON users (city);
+
+CREATE INDEX idx_users_age
+ON users (age);
+```
+
+Выполним запрос:
+
+```sql
+SELECT *
+FROM users
+WHERE city = 'Berlin'
+  AND age = 30;
+```
+
+PostgreSQL может:
+
+1. Использовать индекс по `city` и найти подходящие строки.
+2. Использовать индекс по `age` и найти подходящие строки.
+3. Объединить результаты с помощью Bitmap AND.
+4. Прочитать нужные блоки таблицы.
+
+Для проверки фактического плана выполнения можно использовать:
+
+```sql
+EXPLAIN ANALYZE
+SELECT *
+FROM users
+WHERE city = 'Berlin'
+  AND age = 30;
+```
+
+При этом PostgreSQL не обязан выбирать Bitmap Scan — способ выполнения зависит от статистики, размера таблицы и количества подходящих строк.
 
 ## Доп
 
