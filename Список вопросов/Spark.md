@@ -1676,7 +1676,7 @@ Spark выполняет следующие действия:
 <summary><strong>Ответ на вопрос</strong></summary>
 </details>
 
-**26. Если хадупом не пользовался то к чему подключен spark - сказал к Grenplum(Налажал)? (Tele2)**
+**26. К чему подключен spark? Где и как у вас запускался Spark (Tele2)**
 
 <details>
 <summary><strong>Ответ на вопрос</strong></summary>
