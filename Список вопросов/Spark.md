@@ -1807,10 +1807,10 @@ spark = SparkSession.builder \
 Почему partition должно быть не меньше, чем ядер? Чем плохо значение 200 для маленькой задачи?
 
 Почему после df.cache() и df.take(1) кэш неполный? Как заполнить его целиком?
- 
-</details>
-
 
 Чем broadcast hash join отличается от sort merge join и когда нужен каждый?
 
 Как bucketing убирает Exchange и почему это ускоряет join?
+ 
+</details>
+
