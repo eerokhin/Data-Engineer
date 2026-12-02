@@ -1682,7 +1682,7 @@ Spark у нас был развёрнут в кластерной среде Had
  
 </details>
 
-## **26. К чему подключен Spark? Где и как у вас запускался Spark (Tele2)**
+**26. К чему подключен Spark? Где и как у вас запускался Spark (Tele2)**
 
 <details>
 <summary><strong>Ответ на вопрос</strong></summary>
