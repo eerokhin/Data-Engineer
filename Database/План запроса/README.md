@@ -1,5 +1,3 @@
-- [План запроса PostgreSQL (EXPLAIN ANALYZE)](#план-запроса-postgresql-explain-analyze)
-
 # План запроса PostgreSQL (EXPLAIN ANALYZE)
 
 ## 1. Что такое план запроса?
