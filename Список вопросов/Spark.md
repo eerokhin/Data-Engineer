@@ -1749,12 +1749,10 @@ spark = SparkSession.builder \
 </details>
 
 
-## **27. Вопрос**
+**27. Вопрос**
 
 <details>
 <summary><strong>Ответ на вопрос</strong></summary>
- 
-</details>
 
 Почему запись на диск замедляет MapReduce и как это решает Spark?
 
@@ -1809,6 +1807,9 @@ spark = SparkSession.builder \
 Почему partition должно быть не меньше, чем ядер? Чем плохо значение 200 для маленькой задачи?
 
 Почему после df.cache() и df.take(1) кэш неполный? Как заполнить его целиком?
+ 
+</details>
+
 
 Чем broadcast hash join отличается от sort merge join и когда нужен каждый?
 
