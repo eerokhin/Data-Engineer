@@ -109,3 +109,136 @@ df_res = df.withColumn("row_num", F.row_number().over(window_spec)).where(F.col(
 df_res.show(10)
 ```
 </details>
+
+### Анализ продаж сотрудников с учётом истории должностей (Tele2)
+
+<details>
+<summary>Задача</summary>
+
+**Условие**
+
+Имеются две таблицы в базе данных: `Sales` и `Employee`.
+
+**Таблица `Sales`** содержит информацию о продажах сотрудников:
+
+| Employee_id | Sale_date | Good_id | Revenue |
+|---|---|---|---:|
+| 1001 | 10.05.2020 | 5 | 487.50 |
+| 1001 | 21.05.2020 | 6 | 745.56 |
+| 1002 | 11.05.2020 | 5 | 254.30 |
+| 1001 | 21.05.2024 | 6 | 745.56 |
+| 1002 | 11.05.2020 | 6 | 471.40 |
+
+**Таблица `Employee`** содержит информацию о сотрудниках и периодах работы в определённых должностях:
+
+| Employee_id | FIO | Position | Start_date | End_date |
+|---|---|---|---|---|
+| 1001 | Иванова Ольга Александровна | Продавец-консультант | 01.01.2020 | 15.05.2020 |
+| 1001 | Иванова Ольга Александровна | Старший продавец-консультант | 16.05.2020 | 20.05.2020 |
+| 1001 | Иванова Ольга Александровна | Продавец-консультант | 21.05.2020 | 31.12.2999 |
+| 1002 | Петров Иван Сергеевич | Продавец-консультант | 01.01.2020 | 31.12.2999 |
+
+Необходимо выбрать ФИО всех сотрудников в должности продавца-консультанта, продавших за май `2020`-го года товаров на сумму не менее 1000. руб. 
+
+**Решение**
+
+```python
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+from pyspark.sql.types import *
+
+# Создание SparkSession
+spark = SparkSession.builder \
+    .appName("Sales Analysis") \
+    .getOrCreate()
+
+# =========================
+# Таблица Sales
+# =========================
+
+sales_data = [
+    (1001, "10.05.2020", 5, 487.50),
+    (1001, "21.05.2020", 6, 745.56),
+    (1002, "11.05.2020", 5, 254.30),
+    (1001, "21.05.2024", 6, 745.56),
+    (1002, "11.05.2020", 6, 471.40)
+]
+
+sales_schema = StructType([
+    StructField("Employee_id", IntegerType(), True),
+    StructField("Sale_date", StringType(), True),
+    StructField("Good_id", IntegerType(), True),
+    StructField("Revenue", DoubleType(), True)
+])
+
+df_sales = spark.createDataFrame(sales_data, sales_schema)
+
+df_sales = df_sales.withColumn(
+    "Sale_date",
+    F.to_date("Sale_date", "dd.MM.yyyy")
+)
+
+# =========================
+# Таблица Employee
+# =========================
+
+employee_data = [
+    (1001, "Иванова Ольга Александровна", "Продавец-консультант", "01.01.2020", "15.05.2020"),
+    (1001, "Иванова Ольга Александровна", "Старший продавец-консультант", "16.05.2020", "20.05.2020"),
+    (1001, "Иванова Ольга Александровна", "Продавец-консультант", "21.05.2020", "31.12.2999"),
+    (1002, "Петров Иван Сергеевич", "Продавец-консультант", "01.01.2020", "31.12.2999")
+]
+
+employee_schema = StructType([
+    StructField("Employee_id", IntegerType(), True),
+    StructField("FIO", StringType(), True),
+    StructField("Position", StringType(), True),
+    StructField("Start_date", StringType(), True),
+    StructField("End_date", StringType(), True)
+])
+
+df_employee = spark.createDataFrame(employee_data, employee_schema)
+
+df_employee = (
+    df_employee
+    .withColumn("Start_date", F.to_date("Start_date", "dd.MM.yyyy"))
+    .withColumn("End_date", F.to_date("End_date", "dd.MM.yyyy"))
+)
+
+# =========================
+# РЕШЕНИЕ
+# =========================
+
+# Необходимо выбрать ФИО сотрудников в должности
+# "Продавец-консультант", продавших за май 2020 года
+# товаров на сумму не менее 1000 рублей.
+
+df_res = (
+    df_sales.alias("s")
+    .join(
+        df_employee.alias("e"),
+        (F.col("s.Employee_id") == F.col("e.Employee_id")) &
+        (F.col("s.Sale_date") >= F.col("e.Start_date")) &
+        (F.col("s.Sale_date") <= F.col("e.End_date")),
+        "inner"
+    )
+    .filter(
+        (F.col("s.Sale_date") >= F.to_date(F.lit("2020-05-01"))) & # lit добавили столбец с константным значением
+        (F.col("s.Sale_date") < F.to_date(F.lit("2020-06-01"))) & # lit добавили столбец с константным значением
+        (F.col("e.Position") == "Продавец-консультант")
+    )
+    .groupBy(
+        F.col("e.Employee_id"),
+        F.col("e.FIO")
+    )
+    .agg(
+        F.sum("s.Revenue").alias("total_revenue")
+    )
+    .filter(F.col("total_revenue") >= 1000)
+    .select("FIO")
+)
+
+df_res.show(truncate=False)
+```
+
+</details>
