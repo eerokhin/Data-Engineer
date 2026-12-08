@@ -1838,6 +1838,8 @@ print(spark.conf.get("spark.sql.shuffle.partitions"))
 <details>
 <summary><strong>Ответ на вопрос</strong></summary>
 
+Что такое collect() в спарк?
+
 Почему запись на диск замедляет MapReduce и как это решает Spark?
 
 Какие четыре свойства лежат в основе Spark?
